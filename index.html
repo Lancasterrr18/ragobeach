@@ -1,0 +1,1971 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAGO Sahne & Beach | QR Menü & Yönetim Sistemi</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Playfair Display & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
+  
+  <!-- Vue.js 3 CDN -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+  <!-- Tailwind Custom Configuration -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            serif: ['"Playfair Display"', 'serif'],
+          },
+          colors: {
+            rago: {
+              burgundy: '#5B0E2D',
+              burgundyHover: '#72153b',
+              gold: '#D4AF37',
+              goldHover: '#F3CD57',
+              darkBg: '#0E0E10',
+              panelBg: '#161619',
+              cardBg: '#1C1C20',
+              inputBg: '#1F1F23',
+            }
+          },
+          animation: {
+            'pulse-subtle': 'pulseSubtle 2s infinite',
+          },
+          keyframes: {
+            pulseSubtle: {
+              '0%, 100%': { opacity: '1', transform: 'scale(1)' },
+              '50%': { opacity: '0.85', transform: 'scale(0.99)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom Scrollbar Styles */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    body {
+      background-color: #0E0E10;
+    }
+  </style>
+</head>
+<body class="text-[#E4E4E7] antialiased selection:bg-[#5B0E2D] selection:text-white">
+
+  <div id="app" v-cloak>
+    
+    <!-- GLOBAL NOTIFICATION COMPONENT -->
+    <transition name="fade">
+      <div v-if="notification" 
+           :class="['fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 p-4 rounded-xl shadow-2xl border flex items-center gap-3 transition-all duration-300 transform', 
+                    notification.type === 'success' ? 'bg-emerald-950/90 border-emerald-500/30 text-emerald-200' : 'bg-red-950/90 border-red-500/30 text-red-200']">
+        <div class="p-1.5 rounded-lg bg-white/10 shrink-0">
+          <!-- Check Icon -->
+          <svg v-if="notification.type === 'success'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+          <!-- Error Icon -->
+          <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        </div>
+        <div class="flex-1 text-sm font-medium">{{ notification.message }}</div>
+        <button @click="notification = null" class="text-white/60 hover:text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        </button>
+      </div>
+    </transition>
+
+    <!-- =========================================
+        1. ADMIN LOGIN SCREEN (When #admin is active but NOT logged in)
+       ========================================= -->
+    <div v-if="isHashAdmin && !isAdminLoggedIn" class="fixed inset-0 bg-[#0E0E10] flex items-center justify-center p-4 z-50">
+      <div class="absolute inset-0 opacity-10 bg-cover bg-center" style="background-image: url('https://images.unsplash.com/photo-1544025162-d76694265947?w=1000&q=80')"></div>
+      <div class="relative w-full max-w-md bg-rago-panelBg rounded-2xl border border-rago-gold/20 shadow-2xl overflow-hidden p-8">
+        <div class="text-center mb-8">
+          <span class="text-rago-gold font-serif text-3xl tracking-widest block font-bold">RAGO</span>
+          <span class="text-xs text-[#E4E4E7]/60 tracking-widest uppercase block mt-1">SAHNE &amp; BEACH</span>
+          <div class="h-0.5 w-16 bg-rago-burgundy mx-auto mt-4 rounded-full"></div>
+          <h2 class="text-xl font-semibold mt-6 text-white">Yönetici Girişi</h2>
+          <p class="text-sm text-gray-400 mt-1">Sistemi yönetmek için kimlik bilgilerinizi girin.</p>
+        </div>
+
+        <form @submit.prevent="handleAdminLogin" class="space-y-5">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-rago-gold mb-2">Kullanıcı Adı</label>
+            <input
+              type="text"
+              v-model="adminUserIn"
+              class="w-full bg-rago-inputBg border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-rago-gold transition-all"
+              placeholder="Herhangi bir kullanıcı adı girilebilir..."
+              required
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-rago-gold mb-2">Şifre</label>
+            <div class="relative">
+              <input
+                :type="showPass ? 'text' : 'password'"
+                v-model="adminPassIn"
+                class="w-full bg-rago-inputBg border border-white/10 rounded-xl pl-4 pr-12 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-rago-gold transition-all"
+                placeholder="Herhangi bir şifre girilebilir..."
+                required
+              />
+              <button
+                type="button"
+                @click="showPass = !showPass"
+                class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+              >
+                <!-- Eye / EyeOff Icon -->
+                <svg v-if="showPass" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.542-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"></path></svg>
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="w-full bg-rago-burgundy hover:bg-rago-burgundyHover text-white font-medium py-3.5 rounded-xl border border-rago-gold/30 hover:border-rago-gold/60 shadow-lg shadow-rago-burgundy/20 transition-all flex items-center justify-center gap-2 mt-2"
+          >
+            Giriş Yap 
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+          </button>
+
+          <button
+            type="button"
+            @click="window.location.hash = ''"
+            class="w-full text-center text-xs text-gray-400 hover:text-white transition-all underline mt-2 block"
+          >
+            Müşteri Menüsüne Dön
+          </button>
+        </form>
+      </div>
+    </div>
+
+
+    <!-- =========================================
+        2. ADMIN DASHBOARD INTERFACE (Logged In & #admin active)
+       ========================================= -->
+    <div v-else-if="isAdminLoggedIn && isHashAdmin" class="flex flex-col md:flex-row min-h-screen">
+      
+      <!-- Sidebar -->
+      <aside class="w-full md:w-64 bg-rago-darkBg border-b md:border-b-0 md:border-r border-white/5 flex flex-col shrink-0">
+        <!-- Logo -->
+        <div class="p-6 border-b border-white/5 flex items-center justify-between">
+          <div>
+            <span class="text-rago-gold font-serif text-2xl tracking-widest block font-bold">RAGO</span>
+            <span class="text-[10px] text-white/50 tracking-wider block">YÖNETİM PANELİ</span>
+          </div>
+          <div class="bg-rago-burgundy/30 border border-rago-gold/30 px-2 py-1 rounded text-[11px] text-rago-gold font-semibold">
+            AKTİF
+          </div>
+        </div>
+
+        <!-- Menu Links -->
+        <nav class="flex-1 p-4 space-y-1.5 overflow-y-auto">
+          <button 
+            @click="adminTab = 'dashboard'" 
+            :class="['w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all', adminTab === 'dashboard' ? 'bg-rago-burgundy text-white border-l-4 border-rago-gold' : 'text-gray-400 hover:bg-[#1E1E22] hover:text-white']"
+          >
+            <!-- Dashboard Icon -->
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+            Dashboard
+          </button>
+          
+          <button 
+            @click="adminTab = 'orders'" 
+            :class="['w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-all', adminTab === 'orders' ? 'bg-rago-burgundy text-white border-l-4 border-rago-gold' : 'text-gray-400 hover:bg-[#1E1E22] hover:text-white']"
+          >
+            <div class="flex items-center gap-3">
+              <!-- Orders Icon -->
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+              Siparişler
+            </div>
+            <span v-if="stats.pendingOrdersCount > 0" class="bg-rago-gold text-black font-extrabold text-xs px-2 py-0.5 rounded-full">
+              {{ stats.pendingOrdersCount }}
+            </span>
+          </button>
+
+          <button 
+            @click="adminTab = 'calls'" 
+            :class="['w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-all', adminTab === 'calls' ? 'bg-rago-burgundy text-white border-l-4 border-rago-gold' : 'text-gray-400 hover:bg-[#1E1E22] hover:text-white']"
+          >
+            <div class="flex items-center gap-3">
+              <!-- Bell Icon -->
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+              Gelen Çağrılar
+            </div>
+            <span v-if="stats.activeCallsCount > 0" class="bg-red-500 text-white font-extrabold text-xs px-2 py-0.5 rounded-full animate-pulse">
+              {{ stats.activeCallsCount }}
+            </span>
+          </button>
+
+          <button 
+            @click="adminTab = 'products'" 
+            :class="['w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all', adminTab === 'products' ? 'bg-rago-burgundy text-white border-l-4 border-rago-gold' : 'text-gray-400 hover:bg-[#1E1E22] hover:text-white']"
+          >
+            <!-- Fork/Knife Icon -->
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+            Ürün Yönetimi
+          </button>
+
+          <button 
+            @click="adminTab = 'settings'" 
+            :class="['w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all', adminTab === 'settings' ? 'bg-rago-burgundy text-white border-l-4 border-rago-gold' : 'text-gray-400 hover:bg-[#1E1E22] hover:text-white']"
+          >
+            <!-- Settings Icon -->
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+            Sistem Ayarları
+          </button>
+        </nav>
+
+        <!-- Logout Footer -->
+        <div class="p-4 border-t border-white/5 space-y-3">
+          <div class="flex items-center gap-3 px-3">
+            <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-rago-burgundy to-rago-gold flex items-center justify-center text-xs font-extrabold text-white">
+              R
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-white">Süper Admin</p>
+              <p class="text-[10px] text-gray-400">rago@sahne.com</p>
+            </div>
+          </div>
+          <button 
+            @click="handleAdminLogout"
+            class="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-red-950/20 hover:bg-red-950/50 text-red-400 hover:text-red-300 rounded-xl text-xs font-semibold border border-red-500/10 hover:border-red-500/30 transition-all"
+          >
+            <!-- Logout Icon -->
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+            Çıkış Yap
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Panel Content Area -->
+      <main class="flex-1 bg-rago-panelBg overflow-y-auto p-4 md:p-8">
+        
+        <!-- Header -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-6 border-b border-white/5">
+          <div>
+            <h1 class="text-2xl font-bold tracking-wide text-white uppercase">{{ adminTab }}</h1>
+            <p class="text-xs text-gray-400 mt-1">İşletme durumunu anlık olarak kontrol edebilirsiniz.</p>
+          </div>
+          
+          <div class="flex items-center gap-2">
+            <button 
+              @click="window.location.hash = ''" 
+              class="flex items-center gap-2 px-4 py-2 bg-[#1E1E22] hover:bg-[#2A2A30] text-gray-200 hover:text-white text-xs font-semibold rounded-xl border border-white/5 transition-all"
+            >
+              <!-- Eye Icon -->
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+              Müşteri Ekranı Önizleme
+            </button>
+          </div>
+        </div>
+
+        <!-- =========================================
+            2.1 DASHBOARD TAB
+           ========================================= -->
+        <div v-if="adminTab === 'dashboard'" class="space-y-8">
+          <!-- Stat Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div class="bg-rago-cardBg rounded-2xl p-6 border border-white/5">
+              <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Bugünkü Satış</p>
+              <h3 class="text-3xl font-bold text-rago-gold mt-2">{{ stats.todaySales }} TL</h3>
+              <div class="flex items-center gap-1.5 text-xs text-emerald-400 mt-2">
+                <span>Günlük ciro (Teslim Edilen)</span>
+              </div>
+            </div>
+
+            <div class="bg-rago-cardBg rounded-2xl p-6 border border-white/5">
+              <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Toplam Sipariş</p>
+              <h3 class="text-3xl font-bold text-white mt-2">{{ stats.totalOrdersCount }} Adet</h3>
+              <div class="flex items-center gap-1.5 text-xs text-rago-gold mt-2">
+                <span>Aktif &amp; Geçmiş siparişler</span>
+              </div>
+            </div>
+
+            <div class="bg-rago-cardBg rounded-2xl p-6 border border-white/5">
+              <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Bekleyen Sipariş</p>
+              <h3 class="text-3xl font-bold text-rago-burgundy mt-2">{{ stats.pendingOrdersCount }} Adet</h3>
+              <div class="flex items-center gap-1.5 text-xs text-red-400 mt-2">
+                <span>Hazırlanmayı bekleyen</span>
+              </div>
+            </div>
+
+            <div class="bg-rago-cardBg rounded-2xl p-6 border border-white/5">
+              <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Bekleyen Çağrı</p>
+              <h3 class="text-3xl font-bold text-red-500 mt-2">{{ stats.activeCallsCount }} Çağrı</h3>
+              <div class="flex items-center gap-1.5 text-xs text-red-400 mt-2">
+                <span class="animate-pulse">Masalardan acil istekler var!</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Main Content Split -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Left 2 Columns: Live Alerts & Actions -->
+            <div class="lg:col-span-2 space-y-6">
+              <!-- Active Calls Panel -->
+              <div class="bg-rago-cardBg rounded-2xl p-6 border border-white/5">
+                <div class="flex items-center justify-between mb-4">
+                  <h4 class="font-bold text-white flex items-center gap-2">
+                    <!-- Bell Alert Icon -->
+                    <svg class="w-5 h-5 text-red-500 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+                    Aktif Garson Çağrıları
+                  </h4>
+                  <button @click="adminTab = 'calls'" class="text-xs text-rago-gold hover:underline">Tümünü Gör</button>
+                </div>
+
+                <div v-if="calls.filter(c => !c.resolved).length === 0" class="text-center py-8 text-gray-400 text-sm">
+                  Şu an aktif bir masa çağrısı bulunmuyor. Harika hizmet! ✨
+                </div>
+                
+                <div v-else class="space-y-3">
+                  <div v-for="call in calls.filter(c => !c.resolved)" :key="call.id" class="bg-red-950/20 border border-red-500/20 p-4 rounded-xl flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                      <div class="w-12 h-12 rounded-lg bg-red-950 text-red-400 font-bold flex items-center justify-center text-lg shrink-0">
+                        {{ call.tableNo }}
+                      </div>
+                      <div>
+                        <h5 class="font-bold text-white">{{ call.type }}</h5>
+                        <p class="text-xs text-gray-400">Masa {{ call.tableNo }} • Saat {{ call.time }}</p>
+                      </div>
+                    </div>
+                    <button 
+                      @click="resolveCall(call.id)" 
+                      class="px-4 py-2 bg-emerald-950/30 hover:bg-emerald-950 border border-emerald-500/30 text-emerald-400 text-xs font-semibold rounded-lg transition-all"
+                    >
+                      Çözüldü Olarak İşaretle
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- QR Code Quick Generator -->
+              <div class="bg-rago-cardBg rounded-2xl p-6 border border-white/5">
+                <h4 class="font-bold text-white flex items-center gap-2 mb-2">
+                  <!-- QR Icon -->
+                  <svg class="w-5 h-5 text-rago-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m0 11v1m0-6V9m0-5a3 3 0 110 6m0-6a3 3 0 110-6m0 6V9m0 12a3 3 0 100-6m0 6a3 3 0 100-6M4 12H3m6 0H8m-6 0h2m18 0h-2m-6 0h-1m6 0H19"></path></svg>
+                  Masa QR Kodları &amp; Link Üretici
+                </h4>
+                <p class="text-xs text-gray-400 mb-6">Her masa için özel QR kod linklerini bu bölümden alıp yazdırabilirsiniz.</p>
+                
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div v-for="m in [1,2,3,4,5,6,7,8,9]" :key="m" class="bg-[#151518] p-3 rounded-xl border border-white/5 flex flex-col justify-between">
+                    <span class="text-xs font-semibold text-rago-gold">Masa {{ m }} QR</span>
+                    <div class="my-2 p-2 bg-white rounded-lg inline-block self-center">
+                      <div class="w-16 h-16 bg-gradient-to-tr from-rago-burgundy to-black rounded flex items-center justify-center text-[8px] text-white font-extrabold text-center">
+                        RAGO MASA {{ m }}
+                      </div>
+                    </div>
+                    <button 
+                      @click="copyTableLink(m)" 
+                      class="w-full mt-2 text-center text-[10px] bg-rago-cardBg hover:bg-rago-burgundy py-1 rounded text-white border border-white/5 transition-all font-semibold"
+                    >
+                      Linki Kopyala
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Analytics & Quick Setup -->
+            <div class="space-y-6">
+              <!-- Top Products -->
+              <div class="bg-rago-cardBg rounded-2xl p-6 border border-white/5">
+                <h4 class="font-bold text-white flex items-center gap-2 mb-4">
+                  <!-- Sparkles Icon -->
+                  <svg class="w-5 h-5 text-rago-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
+                  En Çok Satanlar (Trendler)
+                </h4>
+                <div v-if="stats.popularProducts.length === 0" class="text-center py-8 text-gray-400 text-sm">
+                  Sipariş verisi toplanıyor...
+                </div>
+                <div v-else class="space-y-4">
+                  <div v-for="(p, idx) in stats.popularProducts" :key="idx" class="flex items-center justify-between text-sm">
+                    <div class="flex items-center gap-3">
+                      <span :class="['w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold', idx === 0 ? 'bg-rago-gold text-black' : 'bg-[#151518] text-white']">
+                        {{ idx + 1 }}
+                      </span>
+                      <span class="text-gray-200">{{ p.name }}</span>
+                    </div>
+                    <span class="text-rago-gold font-semibold">{{ p.count }} Adet</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Campaigns Panel -->
+              <div class="bg-rago-cardBg rounded-2xl p-6 border border-white/5">
+                <div class="flex items-center justify-between mb-4">
+                  <h4 class="font-bold text-white">Öne Çıkan Kampanyalar</h4>
+                  <button 
+                    @click="addCampaignPrompt"
+                    class="text-xs text-rago-gold flex items-center gap-1 hover:underline"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    Ekle
+                  </button>
+                </div>
+
+                <div class="space-y-3">
+                  <div v-for="camp in campaigns" :key="camp.id" class="p-3.5 rounded-xl bg-[#151518] border border-white/5 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <h5 class="font-semibold text-white text-xs">{{ camp.title }}</h5>
+                      <button 
+                        @click="deleteCampaign(camp.id)" 
+                        class="text-red-400 hover:text-red-300"
+                      >
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-16v1M4 7h16"></path></svg>
+                      </button>
+                    </div>
+                    <p class="text-[11px] text-gray-400">{{ camp.description }}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =========================================
+            2.2 ORDERS TAB (Sipariş Yönetimi)
+           ========================================= -->
+        <div v-else-if="adminTab === 'orders'" class="space-y-6">
+          <div class="flex flex-wrap gap-2 mb-4 bg-rago-cardBg p-1 rounded-xl w-max border border-white/5">
+            <button
+              v-for="st in ['Tümü', 'Yeni', 'Hazırlanıyor', 'Hazır', 'Teslim Edildi', 'İptal Edildi']"
+              :key="st"
+              @click="orderFilter = st"
+              :class="['px-4 py-2 rounded-lg text-xs font-semibold transition-all', orderFilter === st ? 'bg-rago-burgundy text-white' : 'text-gray-400 hover:bg-white/5']"
+            >
+              {{ st }}
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            <div 
+              v-for="order in filteredOrders" 
+              :key="order.id" 
+              :class="['rounded-2xl border p-6 flex flex-col justify-between', 
+                       order.status === 'Yeni' ? 'bg-rago-cardBg border-rago-gold/40 ring-1 ring-rago-gold/20 animate-pulse-subtle' : 
+                       order.status === 'Hazırlanıyor' ? 'bg-rago-cardBg border-amber-500/20' : 
+                       order.status === 'Hazır' ? 'bg-rago-cardBg border-emerald-500/30' : 'bg-[#121214] border-white/5 opacity-80']"
+            >
+              <div>
+                <!-- Header -->
+                <div class="flex items-center justify-between pb-4 border-b border-white/5">
+                  <div>
+                    <span class="text-xs font-semibold text-rago-gold block">Masa {{ order.tableNo }}</span>
+                    <span class="text-[10px] text-gray-400 block">{{ order.time }} | {{ order.date }}</span>
+                  </div>
+                  <span :class="['px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider', 
+                                order.status === 'Yeni' ? 'bg-red-500 text-white' : 
+                                order.status === 'Hazırlanıyor' ? 'bg-amber-500 text-black' : 
+                                order.status === 'Hazır' ? 'bg-emerald-500 text-black' : 'bg-[#2A2A30] text-gray-300']">
+                    {{ order.status }}
+                  </span>
+                </div>
+
+                <!-- Items -->
+                <div class="py-4 space-y-3">
+                  <div v-for="(it, i) in order.items" :key="i" class="text-sm">
+                    <div class="flex justify-between font-medium">
+                      <span class="text-gray-200">
+                        {{ it.quantity }} x <span class="text-white">{{ it.name }}</span>
+                      </span>
+                      <span class="text-gray-400">{{ it.price * it.quantity }} TL</span>
+                    </div>
+                    <p v-if="it.selectedOptions && it.selectedOptions.length > 0" class="text-[11px] text-gray-400 italic pl-4">
+                      + {{ it.selectedOptions.join(', ') }}
+                    </p>
+                  </div>
+
+                  <div v-if="order.note" class="mt-3 p-2.5 rounded bg-black/30 border border-white/5 text-[11px] text-amber-200">
+                    <span class="font-semibold text-rago-gold block mb-0.5">Müşteri Notu:</span>
+                    "{{ order.note }}"
+                  </div>
+                </div>
+              </div>
+
+              <!-- Footer Actions -->
+              <div class="pt-4 border-t border-white/5 flex flex-col gap-2">
+                <div class="flex items-center justify-between text-sm font-bold text-white mb-2">
+                  <span>Toplam Tutar:</span>
+                  <span class="text-rago-gold">{{ order.total }} TL</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <template v-if="order.status === 'Yeni'">
+                    <button 
+                      @click="updateOrderStatus(order.id, 'Hazırlanıyor')"
+                      class="w-full py-2 bg-rago-burgundy hover:bg-rago-burgundyHover text-white rounded-lg text-xs font-semibold transition-all"
+                    >
+                      Onayla (Hazırla)
+                    </button>
+                    <button 
+                      @click="updateOrderStatus(order.id, 'İptal Edildi')"
+                      class="w-full py-2 bg-red-950/20 hover:bg-red-950/50 text-red-400 rounded-lg text-xs font-semibold border border-red-500/10 transition-all"
+                    >
+                      İptal Et
+                    </button>
+                  </template>
+
+                  <template v-if="order.status === 'Hazırlanıyor'">
+                    <button 
+                      @click="updateOrderStatus(order.id, 'Hazır')"
+                      class="col-span-2 w-full py-2 bg-amber-500 hover:bg-amber-600 text-black rounded-lg text-xs font-bold transition-all"
+                    >
+                      Hazırlandı Olarak İşaretle
+                    </button>
+                  </template>
+
+                  <template v-if="order.status === 'Hazır'">
+                    <button 
+                      @click="updateOrderStatus(order.id, 'Teslim Edildi')"
+                      class="col-span-2 w-full py-2 bg-emerald-500 hover:bg-emerald-600 text-black rounded-lg text-xs font-bold transition-all"
+                    >
+                      Müşteriye Teslim Et
+                    </button>
+                  </template>
+
+                  <template v-if="order.status === 'Teslim Edildi'">
+                    <span class="col-span-2 text-center py-1.5 text-xs text-emerald-400 bg-emerald-950/20 border border-emerald-500/10 rounded-lg font-semibold">
+                      Sipariş Başarıyla Kapatıldı ✓
+                    </span>
+                  </template>
+
+                  <template v-if="order.status === 'İptal Edildi'">
+                    <span class="col-span-2 text-center py-1.5 text-xs text-red-400 bg-red-950/20 border border-red-500/10 rounded-lg font-semibold">
+                      Bu Sipariş İptal Edildi
+                    </span>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =========================================
+            2.3 CALLS TAB (Garson Çağrıları)
+           ========================================= -->
+        <div v-else-if="adminTab === 'calls'" class="bg-rago-cardBg rounded-2xl p-6 border border-white/5 max-w-4xl">
+          <div class="flex items-center justify-between mb-6">
+            <h3 class="text-lg font-bold text-white">Garson Bildirim &amp; İstek Ekranı</h3>
+            <button 
+              @click="clearCallHistory" 
+              class="text-xs text-red-400 hover:underline flex items-center gap-1"
+            >
+              <!-- Trash Icon -->
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-16v1M4 7h16"></path></svg>
+              Tümünü Temizle
+            </button>
+          </div>
+
+          <div class="space-y-4">
+            <div 
+              v-for="call in calls" 
+              :key="call.id" 
+              :class="['p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all', 
+                       call.resolved ? 'bg-[#151518] border-white/5 opacity-50' : 'bg-rago-burgundy/10 border-rago-gold/30 ring-1 ring-rago-gold/10']"
+            >
+              <div class="flex items-center gap-4">
+                <div :class="['w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg shrink-0', 
+                             call.resolved ? 'bg-gray-800 text-gray-400' : 'bg-rago-gold text-black']">
+                  {{ call.tableNo }}
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h4 class="font-bold text-white">{{ call.type }}</h4>
+                    <span v-if="!call.resolved" class="bg-red-500 text-white text-[9px] px-1.5 py-0.5 rounded font-extrabold animate-pulse">
+                      AKTİF
+                    </span>
+                  </div>
+                  <p class="text-xs text-gray-400">Masa No: {{ call.tableNo }} • İstek Zamanı: {{ call.time }}</p>
+                </div>
+              </div>
+
+              <div>
+                <span v-if="call.resolved" class="text-xs text-emerald-400 font-semibold flex items-center gap-1 bg-emerald-950/20 border border-emerald-500/10 px-3 py-1 rounded-lg">
+                  ✓ Tamamlandı
+                </span>
+                <button
+                  v-else
+                  @click="resolveCall(call.id)"
+                  class="w-full sm:w-auto px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-black text-xs font-bold rounded-lg transition-all"
+                >
+                  Masaya Gidildi (Çöz)
+                </button>
+              </div>
+            </div>
+
+            <div v-if="calls.length === 0" class="text-center py-12 text-gray-400">
+              Henüz bir çağrı kaydı yok.
+            </div>
+          </div>
+        </div>
+
+        <!-- =========================================
+            2.4 PRODUCTS TAB (Ürün ve Kategori Yönetimi)
+           ========================================= -->
+        <div v-else-if="adminTab === 'products'" class="space-y-8">
+          <!-- Action Buttons -->
+          <div class="flex flex-wrap items-center gap-4 justify-between bg-rago-cardBg p-4 rounded-xl border border-white/5">
+            <div class="flex items-center gap-2">
+              <button 
+                @click="openAddProductModal" 
+                class="px-4 py-2.5 bg-rago-burgundy hover:bg-rago-burgundyHover text-white text-xs font-semibold rounded-xl border border-rago-gold/30 flex items-center gap-2 transition-all"
+              >
+                <!-- Plus Icon -->
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                Yeni Ürün Ekle
+              </button>
+
+              <button 
+                @click="openAddCategoryModal" 
+                class="px-4 py-2.5 bg-rago-inputBg hover:bg-white/5 text-gray-200 text-xs font-semibold rounded-xl border border-white/5 flex items-center gap-2 transition-all"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                Yeni Kategori Ekle
+              </button>
+            </div>
+          </div>
+
+          <!-- Categories List -->
+          <div class="bg-rago-cardBg rounded-2xl p-6 border border-white/5">
+            <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+              <!-- Layers Icon -->
+              <svg class="w-5 h-5 text-rago-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+              Kategoriler ({{ categories.length }})
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              <div v-for="cat in categories" :key="cat.id" class="bg-[#151518] p-4 rounded-xl border border-white/5 flex items-center justify-between">
+                <span class="font-semibold text-white">{{ cat.name }}</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button 
+                    @click="openEditCategoryModal(cat)" 
+                    class="p-1.5 bg-rago-cardBg text-gray-300 hover:text-rago-gold rounded"
+                  >
+                    <!-- Edit Icon -->
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                  </button>
+                  <button 
+                    @click="deleteCategory(cat.id)" 
+                    class="p-1.5 bg-rago-cardBg text-red-400 hover:text-red-300 rounded"
+                  >
+                    <!-- Trash Icon -->
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-16v1M4 7h16"></path></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Products Table -->
+          <div class="bg-rago-cardBg rounded-2xl p-6 border border-white/5">
+            <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+              <!-- Food Icon -->
+              <svg class="w-5 h-5 text-rago-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M14 12a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+              Menü Ürünleri ({{ products.length }})
+            </h3>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead>
+                  <tr class="border-b border-white/5 text-gray-400 text-xs uppercase tracking-wider">
+                    <th class="py-3 px-4">Görsel</th>
+                    <th class="py-3 px-4">Ürün Adı</th>
+                    <th class="py-3 px-4">Kategori</th>
+                    <th class="py-3 px-4">Fiyat</th>
+                    <th class="py-3 px-4">Stok</th>
+                    <th class="py-3 px-4">Öne Çıkar</th>
+                    <th class="py-3 px-4 text-right">İşlem</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-white/5">
+                  <tr v-for="product in products" :key="product.id" class="hover:bg-white/5 transition-all">
+                    <td class="py-3 px-4">
+                      <img 
+                        :src="product.image" 
+                        :alt="product.name" 
+                        class="w-12 h-12 rounded-lg object-cover border border-white/10"
+                      />
+                    </td>
+                    <td class="py-3 px-4">
+                      <div class="font-bold text-white">{{ product.name }}</div>
+                      <p class="text-xs text-gray-400 line-clamp-1 max-w-xs">{{ product.description }}</p>
+                    </td>
+                    <td class="py-3 px-4 text-gray-300">
+                      {{ getCategoryName(product.categoryId) }}
+                    </td>
+                    <td class="py-3 px-4 font-bold text-rago-gold">
+                      {{ product.price }} TL
+                    </td>
+                    <td class="py-3 px-4">
+                      <button
+                        @click="toggleStock(product)"
+                        :class="['px-3 py-1 rounded-full text-xs font-semibold', 
+                                 product.inStock ? 'bg-[#064e3b] text-emerald-400 border border-emerald-500/20' : 'bg-red-950 text-red-400 border border-red-500/20']"
+                      >
+                        {{ product.inStock ? 'Açık (Stokta)' : 'Kapalı (Tükendi)' }}
+                      </button>
+                    </td>
+                    <td class="py-3 px-4">
+                      <input 
+                        type="checkbox"
+                        v-model="product.isPopular"
+                        @change="saveProductsState"
+                        class="accent-rago-gold w-4 h-4 cursor-pointer"
+                      />
+                    </td>
+                    <td class="py-3 px-4 text-right">
+                      <div class="inline-flex gap-1.5">
+                        <button 
+                          @click="openEditProduct(product)" 
+                          class="p-2 bg-rago-inputBg hover:bg-rago-burgundy hover:text-white rounded-lg text-gray-300 transition-all"
+                        >
+                          <!-- Edit Icon -->
+                          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                        </button>
+                        <button 
+                          @click="deleteProduct(product.id)" 
+                          class="p-2 bg-rago-inputBg hover:bg-red-600 hover:text-white rounded-lg text-red-400 transition-all"
+                        >
+                          <!-- Trash Icon -->
+                          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-16v1M4 7h16"></path></svg>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- =========================================
+            2.5 SETTINGS TAB
+           ========================================= -->
+        <div v-else-if="adminTab === 'settings'" class="bg-rago-cardBg rounded-2xl p-6 border border-white/5 max-w-2xl">
+          <h3 class="text-lg font-bold text-white mb-6">Restoran &amp; Sistem Konfigürasyonu</h3>
+          
+          <form @submit.prevent="saveSettings" class="space-y-6">
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-rago-gold mb-2">WhatsApp Bildirim No</label>
+                <input 
+                  type="text"
+                  v-model="settings.whatsappNumber"
+                  class="w-full bg-[#151518] border border-white/5 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-rago-gold text-sm"
+                  placeholder="Örn: 905551234567"
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-rago-gold mb-2">WhatsApp Entegrasyonu</label>
+                <select 
+                  v-model="settings.whatsappEnabled"
+                  class="w-full bg-[#151518] border border-white/5 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-rago-gold text-sm"
+                >
+                  <option :value="true">Aktif (WhatsApp'a yönlendir)</option>
+                  <option :value="false">Pasif (Yalnızca Admin Paneli)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-rago-gold mb-2">KDV Oranı (%)</label>
+                <input 
+                  type="number"
+                  v-model.number="settings.kdvRate"
+                  class="w-full bg-[#151518] border border-white/5 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-rago-gold text-sm"
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-rago-gold mb-2">Sistem Dil Ayarı</label>
+                <select class="w-full bg-[#151518] border border-white/5 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-rago-gold text-sm">
+                  <option>Türkçe (Varsayılan)</option>
+                  <option>İngilizce (English)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="border-t border-white/5 pt-6 space-y-4">
+              <h4 class="text-sm font-bold text-white">Yönetici Giriş Bilgileri Değişikliği</h4>
+              
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold uppercase tracking-wider text-rago-gold mb-2">Yönetici Adı</label>
+                  <input 
+                    type="text"
+                    v-model="settings.adminUsername"
+                    class="w-full bg-[#151518] border border-white/5 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-rago-gold text-sm"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold uppercase tracking-wider text-rago-gold mb-2">Şifre</label>
+                  <input 
+                    type="text"
+                    v-model="settings.adminPassword"
+                    class="w-full bg-[#151518] border border-white/5 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-rago-gold text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <button 
+              type="submit"
+              class="px-6 py-3 bg-rago-burgundy hover:bg-rago-burgundyHover text-white font-semibold rounded-xl text-xs border border-rago-gold/30 transition-all"
+            >
+              Tüm Ayarları Kaydet
+            </button>
+          </form>
+        </div>
+      </main>
+    </div>
+
+
+    <!-- =========================================
+        3. CUSTOMER / MOBILE-FIRST QR MENU INTERFACE
+       ========================================= -->
+    <div v-else class="max-w-md mx-auto bg-rago-darkBg min-h-screen flex flex-col justify-between shadow-2xl relative">
+      
+      <!-- Header Banner -->
+      <header class="relative bg-gradient-to-b from-[#18030B] to-[#0E0E10] border-b border-white/5 pt-6 pb-4 px-5 sticky top-0 z-40 backdrop-blur-md bg-opacity-95">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-rago-gold font-serif text-2xl tracking-widest block font-bold leading-none">RAGO</span>
+            <span class="text-[9px] text-gray-400 tracking-widest uppercase block mt-1">SAHNE &amp; BEACH</span>
+          </div>
+
+          <!-- Table No Display -->
+          <div class="bg-rago-cardBg border border-rago-gold/30 px-3 py-1.5 rounded-full flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="text-xs font-bold text-rago-gold">Masa {{ activeTable }}</span>
+          </div>
+        </div>
+
+        <!-- Simulated Active Event / Promo Banner -->
+        <div class="mt-4 bg-gradient-to-r from-rago-burgundy/40 to-rago-gold/10 p-3 rounded-xl border border-rago-gold/20 flex items-center justify-between">
+          <div>
+            <p class="text-[10px] font-bold text-rago-gold uppercase tracking-widest">Günün Akşam Etkinliği</p>
+            <p class="text-xs text-white font-medium">Canlı Akustik Performans - 21:00</p>
+          </div>
+          <span class="text-[10px] bg-rago-burgundy px-2 py-0.5 rounded text-white font-semibold">Sahne</span>
+        </div>
+
+        <!-- Quick Search Bar -->
+        <div class="relative mt-4">
+          <!-- Search Icon -->
+          <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+          <input
+            type="text"
+            placeholder="Menüde lezzet arayın..."
+            v-model="searchTerm"
+            class="w-full bg-[#151518]/90 border border-white/5 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-rago-gold transition-all"
+          />
+          <button v-if="searchTerm" @click="searchTerm = ''" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+          </button>
+        </div>
+
+        <!-- Horizontal Categories Scroll -->
+        <div class="flex gap-2 overflow-x-auto pt-4 pb-1 no-scrollbar">
+          <button
+            @click="selectedCategory = 'All'"
+            :class="['px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all', 
+                     selectedCategory === 'All' ? 'bg-rago-burgundy text-white border border-rago-gold/40 shadow-md' : 'bg-[#151518] text-gray-400 border border-white/5']"
+          >
+            Tüm Menü
+          </button>
+          <button
+            v-for="cat in categories"
+            :key="cat.id"
+            @click="selectedCategory = cat.id"
+            :class="['px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all', 
+                     selectedCategory === cat.id ? 'bg-rago-burgundy text-white border border-rago-gold/40 shadow-md' : 'bg-[#151518] text-gray-400 border border-white/5']"
+          >
+            {{ cat.name }}
+          </button>
+        </div>
+      </header>
+
+      <!-- Customer Main Content -->
+      <main class="flex-1 px-5 py-4 space-y-6">
+        
+        <!-- Promo Slider -->
+        <div v-if="campaigns.length > 0 && selectedCategory === 'All' && !searchTerm" class="space-y-2">
+          <h3 class="text-xs font-bold text-rago-gold uppercase tracking-wider">Ayrıcalıklı Kampanyalar</h3>
+          <div class="flex gap-4 overflow-x-auto no-scrollbar pb-2">
+            <div v-for="camp in campaigns" :key="camp.id" class="min-w-[280px] bg-gradient-to-br from-rago-cardBg to-[#121214] p-4 rounded-xl border border-white/5 flex flex-col justify-between">
+              <div>
+                <span class="text-[9px] bg-rago-gold/10 text-rago-gold px-2 py-0.5 rounded font-extrabold uppercase">RAGO BE-VIP</span>
+                <h4 class="font-bold text-white text-sm mt-2">{{ camp.title }}</h4>
+                <p class="text-xs text-gray-400 mt-1">{{ camp.description }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Product Feed -->
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-rago-gold uppercase tracking-wider">Lezzet Serüveni</h3>
+            <span class="text-[10px] text-gray-400">{{ filteredProducts.length }} Seçenek Mevcut</span>
+          </div>
+
+          <div v-if="filteredProducts.length === 0" class="text-center py-12 bg-[#121214] rounded-xl border border-white/5">
+            <p class="text-sm text-gray-400">Aradığınız kriterde ürün bulunamadı.</p>
+          </div>
+
+          <div v-else class="grid grid-cols-1 gap-4">
+            <div 
+              v-for="product in filteredProducts" 
+              :key="product.id"
+              @click="product.inStock ? openProductDetail(product) : null"
+              :class="['bg-[#151518] rounded-xl border border-white/5 overflow-hidden flex transition-all cursor-pointer', 
+                       !product.inStock ? 'opacity-50' : 'active:scale-[0.98]']"
+            >
+              <!-- Product Image -->
+              <div class="w-28 h-28 shrink-0 relative bg-neutral-900">
+                <img 
+                  :src="product.image" 
+                  :alt="product.name" 
+                  class="w-full h-full object-cover"
+                />
+                <span v-if="product.isPopular" class="absolute top-2 left-2 bg-rago-gold text-black text-[8px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded">
+                  Popüler
+                </span>
+                <div v-if="!product.inStock" class="absolute inset-0 bg-black/80 flex items-center justify-center text-[10px] font-bold text-red-400">
+                  Tükendi
+                </div>
+              </div>
+
+              <!-- Product Info -->
+              <div class="p-3 flex-1 flex flex-col justify-between">
+                <div>
+                  <h4 class="font-bold text-white text-sm">{{ product.name }}</h4>
+                  <p class="text-[11px] text-gray-400 line-clamp-2 mt-1">{{ product.description }}</p>
+                </div>
+                <div class="flex items-center justify-between pt-1">
+                  <span class="text-sm font-extrabold text-rago-gold">{{ product.price }} TL</span>
+                  <span v-if="product.inStock" class="text-[10px] text-rago-gold bg-rago-burgundy/40 border border-rago-gold/20 px-2 py-1 rounded-lg font-semibold">
+                    Ekle / İncele +
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Quick Action Navigation (Footer Area) -->
+      <footer class="sticky bottom-0 bg-[#121214]/95 backdrop-blur-md border-t border-white/5 py-3 px-5 flex items-center justify-around z-40">
+        <!-- Call Waiter Trigger -->
+        <button 
+          @click="isCallingModalOpen = true"
+          class="flex flex-col items-center gap-1.5 text-gray-400 hover:text-rago-gold transition-all"
+        >
+          <div class="p-2 bg-rago-cardBg rounded-full text-rago-gold border border-white/5">
+            <!-- Bell Icon -->
+            <svg class="w-5 h-5 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+          </div>
+          <span class="text-[10px] font-semibold">İstek / Garson</span>
+        </button>
+
+        <!-- Order Status Button -->
+        <button 
+          @click="showNotification('Siparişleriniz mutfak ekranında anlık takip ediliyor.')"
+          class="flex flex-col items-center gap-1.5 text-gray-400 hover:text-white transition-all"
+        >
+          <div class="p-2 bg-rago-cardBg rounded-full text-white/80 border border-white/5">
+            <!-- Status Icon -->
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          </div>
+          <span class="text-[10px] font-semibold">Sipariş Durumu</span>
+        </button>
+
+        <!-- Cart Trigger Button -->
+        <button 
+          @click="isCartOpen = true"
+          class="flex flex-col items-center gap-1.5 text-gray-400 relative hover:text-rago-gold transition-all"
+        >
+          <div class="p-2 bg-rago-burgundy rounded-full text-rago-gold border border-rago-gold/30 shadow-lg shadow-rago-burgundy/50">
+            <!-- Shopping Bag Icon -->
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+          </div>
+          <span class="text-[10px] font-bold text-white">Sepet ({{ cart.length }})</span>
+          <span v-if="cart.length > 0" class="absolute -top-1 right-2.5 bg-rago-gold text-black text-[9px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center border border-[#121214]">
+            {{ cart.length }}
+          </span>
+        </button>
+      </footer>
+
+      <!-- =========================================
+          3.1 PRODUCT DETAIL & OPTIONS MODAL
+         ========================================= -->
+      <div v-if="activeProductDetail" class="fixed inset-0 bg-black/80 z-50 flex items-end justify-center">
+        <div class="bg-[#121214] w-full max-w-md rounded-t-3xl border-t border-white/10 max-h-[90vh] overflow-y-auto">
+          <!-- Header Image -->
+          <div class="relative h-60 w-full bg-cover bg-center" :style="{ backgroundImage: 'url(' + activeProductDetail.image + ')' }">
+            <button 
+              @click="closeProductDetail"
+              class="absolute top-4 right-4 bg-black/60 p-2 rounded-full text-white hover:bg-black"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+          </div>
+
+          <div class="p-6 space-y-6">
+            <!-- General Info -->
+            <div>
+              <h3 class="text-xl font-bold text-white">{{ activeProductDetail.name }}</h3>
+              <p class="text-xs text-rago-gold font-semibold mt-1">{{ activeProductDetail.price }} TL</p>
+              <p class="text-xs text-gray-400 mt-2 leading-relaxed">{{ activeProductDetail.description }}</p>
+            </div>
+
+            <!-- Extra Options Checkbox Area -->
+            <div v-if="activeProductDetail.options && activeProductDetail.options.length > 0" class="space-y-3">
+              <h4 class="text-xs font-bold text-rago-gold uppercase tracking-wider">Ekstra Seçenekler</h4>
+              <div class="space-y-2">
+                <label v-for="(opt, i) in activeProductDetail.options" :key="i" class="flex items-center justify-between p-3 rounded-xl bg-rago-cardBg border border-white/5 cursor-pointer">
+                  <span class="text-xs text-gray-300">{{ opt }}</span>
+                  <input 
+                    type="checkbox"
+                    :value="opt"
+                    v-model="selectedOptions"
+                    class="accent-rago-gold w-4 h-4"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <!-- Add To Cart Trigger -->
+            <button
+              @click="handleAddToCart(activeProductDetail)"
+              class="w-full bg-rago-burgundy hover:bg-rago-burgundyHover text-white font-bold py-3.5 rounded-xl border border-rago-gold/30 hover:border-rago-gold/60 shadow-lg transition-all text-xs"
+            >
+              Sepete Ekle • {{ activeProductDetail.price }} TL
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================
+          3.2 CUSTOMER GARSON ÇAĞIRMA MODAL
+         ========================================= -->
+      <div v-if="isCallingModalOpen" class="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+        <div class="bg-[#121214] w-full max-w-sm rounded-2xl border border-white/10 p-6 space-y-6">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-white text-sm">Hızlı Servis Çağrı Paneli</h3>
+            <button @click="isCallingModalOpen = false" class="text-gray-400 hover:text-white">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+          </div>
+
+          <p class="text-xs text-gray-400">Garsonu hangi işlem için çağırmak istiyorsunuz? Talebiniz sisteme anında iletilir.</p>
+
+          <div class="grid grid-cols-2 gap-3">
+            <button 
+              @click="handleCallService('Garson Çağrısı')"
+              class="p-4 bg-rago-cardBg hover:bg-rago-burgundy text-gray-200 hover:text-white rounded-xl border border-white/5 flex flex-col items-center justify-center gap-2 transition-all"
+            >
+              <svg class="w-6 h-6 text-rago-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+              <span class="text-xs font-semibold">Garson Çağır</span>
+            </button>
+
+            <button 
+              @click="handleCallService('Hesap İstiyor')"
+              class="p-4 bg-rago-cardBg hover:bg-rago-burgundy text-gray-200 hover:text-white rounded-xl border border-white/5 flex flex-col items-center justify-center gap-2 transition-all"
+            >
+              <svg class="w-6 h-6 text-rago-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+              <span class="text-xs font-semibold">Hesap İste</span>
+            </button>
+
+            <button 
+              @click="handleCallService('Su İstiyor')"
+              class="p-4 bg-rago-cardBg hover:bg-rago-burgundy text-gray-200 hover:text-white rounded-xl border border-white/5 flex flex-col items-center justify-center gap-2 transition-all"
+            >
+              <svg class="w-6 h-6 text-rago-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M14 12a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+              <span class="text-xs font-semibold">Su İste</span>
+            </button>
+
+            <button 
+              @click="handleCallService('Masa Temizlik Talebi')"
+              class="p-4 bg-rago-cardBg hover:bg-rago-burgundy text-gray-200 hover:text-white rounded-xl border border-white/5 flex flex-col items-center justify-center gap-2 transition-all"
+            >
+              <svg class="w-6 h-6 text-rago-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+              <span class="text-xs font-semibold">Temizlik İste</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================
+          3.3 CART / BASKET DISPLAY
+         ========================================= -->
+      <div v-if="isCartOpen" class="fixed inset-0 bg-black/80 z-50 flex items-end justify-center">
+        <div class="bg-[#121214] w-full max-w-md rounded-t-3xl border-t border-white/10 max-h-[85vh] flex flex-col justify-between">
+          
+          <!-- Cart Header -->
+          <div class="p-5 border-b border-white/5 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <svg class="w-5 h-5 text-rago-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+              <h3 class="font-bold text-white text-sm">Sipariş Sepetiniz</h3>
+            </div>
+            <button @click="isCartOpen = false" class="text-gray-400 hover:text-white">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+          </div>
+
+          <!-- Cart Body -->
+          <div class="p-5 flex-1 overflow-y-auto space-y-4">
+            <div v-if="cart.length === 0" class="text-center py-12 text-gray-400 space-y-2">
+              <svg class="mx-auto text-gray-600 w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+              <p class="text-sm">Sepetiniz şu anda boş.</p>
+              <button @click="isCartOpen = false" class="text-xs text-rago-gold underline">Hemen Ürün Ekle</button>
+            </div>
+            
+            <div v-else class="space-y-4">
+              <div class="space-y-3">
+                <div v-for="item in cart" :key="item.id" class="p-3 bg-rago-cardBg rounded-xl border border-white/5 flex items-center justify-between">
+                  <div>
+                    <h4 class="font-bold text-white text-xs">{{ item.name }}</h4>
+                    <p class="text-xs text-rago-gold font-semibold mt-0.5">{{ item.price }} TL</p>
+                    <p v-if="item.selectedOptions.length > 0" class="text-[10px] text-gray-400 mt-1 italic">
+                      + {{ item.selectedOptions.join(', ') }}
+                    </p>
+                  </div>
+
+                  <!-- Quantity Controls -->
+                  <div class="flex items-center gap-2.5">
+                    <button 
+                      @click="updateCartQuantity(item.id, -1)"
+                      class="w-6 h-6 rounded bg-[#151518] border border-white/5 flex items-center justify-center text-xs font-bold text-gray-400 hover:text-white"
+                    >
+                      -
+                    </button>
+                    <span class="text-xs font-bold text-white w-4 text-center">{{ item.quantity }}</span>
+                    <button 
+                      @click="updateCartQuantity(item.id, 1)"
+                      class="w-6 h-6 rounded bg-[#151518] border border-white/5 flex items-center justify-center text-xs font-bold text-gray-400 hover:text-white"
+                    >
+                      +
+                    </button>
+                    <button 
+                      @click="removeCartItem(item.id)"
+                      class="text-red-400 hover:text-red-300 ml-1.5"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-16v1M4 7h16"></path></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Customer Note -->
+              <div class="space-y-2 pt-2">
+                <label class="block text-xs font-semibold text-gray-400">Sipariş Notu</label>
+                <textarea
+                  placeholder="Mutfak için bir notunuz varsa buraya yazabilirsiniz..."
+                  v-model="customerNote"
+                  class="w-full bg-rago-cardBg border border-white/5 rounded-xl p-3 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-rago-gold"
+                  rows="2"
+                ></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cart Footer Checkout Details -->
+          <div v-if="cart.length > 0" class="p-5 border-t border-white/5 bg-[#151518] space-y-4">
+            <div class="space-y-1.5 text-xs text-gray-400">
+              <div class="flex justify-between">
+                <span>Ara Toplam:</span>
+                <span>{{ cartSubtotal }} TL</span>
+              </div>
+              <div class="flex justify-between">
+                <span>KDV (%{{ settings.kdvRate }}):</span>
+                <span>{{ cartKdvAmount }} TL</span>
+              </div>
+              <div class="flex justify-between text-white font-bold text-sm pt-2 border-t border-white/5">
+                <span>Toplam Tutar:</span>
+                <span class="text-rago-gold">{{ cartTotal }} TL</span>
+              </div>
+            </div>
+
+            <button
+              @click="handleSendOrder"
+              class="w-full bg-rago-burgundy hover:bg-rago-burgundyHover text-white font-bold py-3.5 rounded-xl border border-rago-gold/30 hover:border-rago-gold/60 shadow-lg shadow-rago-burgundy/40 text-xs transition-all flex items-center justify-center gap-2"
+            >
+              Siparişi Tamamla (Mutfak &amp; Garson)
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+    <!-- =========================================
+        4. ADMIN PRODUCT CREATE/EDIT MODAL
+       ========================================= -->
+    <div v-if="isProductModalOpen" class="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+      <div class="bg-rago-cardBg w-full max-w-lg rounded-2xl border border-white/10 p-6 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-bold text-white text-sm">
+            {{ editingProduct ? 'Ürünü Düzenle' : 'Yeni Ürün Ekle' }}
+          </h3>
+          <button 
+            @click="isProductModalOpen = false" 
+            class="text-gray-400 hover:text-white"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+          </button>
+        </div>
+
+        <form @submit.prevent="saveProduct" class="space-y-4">
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-gray-400 mb-1">Ürün Adı</label>
+              <input 
+                type="text"
+                required
+                v-model="prodForm.name"
+                class="w-full bg-[#151518] border border-white/5 rounded-xl px-4 py-2 text-white text-xs focus:outline-none"
+                placeholder="Lokum Antrikot"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-400 mb-1">Fiyat (TL)</label>
+              <input 
+                type="number"
+                required
+                v-model.number="prodForm.price"
+                class="w-full bg-[#151518] border border-white/5 rounded-xl px-4 py-2 text-white text-xs focus:outline-none"
+                placeholder="480"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-400 mb-1">Kategori</label>
+            <select
+              v-model="prodForm.categoryId"
+              class="w-full bg-[#151518] border border-white/5 rounded-xl px-4 py-2 text-white text-xs focus:outline-none"
+            >
+              <option value="">Seçiniz...</option>
+              <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-400 mb-1">Görsel Linki (URL)</label>
+            <input 
+              type="text"
+              v-model="prodForm.image"
+              class="w-full bg-[#151518] border border-white/5 rounded-xl px-4 py-2 text-white text-xs focus:outline-none"
+              placeholder="https://..."
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-400 mb-1">Seçenekler / Ekstralar (Virgülle Ayırın)</label>
+            <input 
+              type="text"
+              v-model="prodForm.optionsText"
+              class="w-full bg-[#151518] border border-white/5 rounded-xl px-4 py-2 text-white text-xs focus:outline-none"
+              placeholder="Ekstra Sos, Acı Tercihi, Pişme Derecesi"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-400 mb-1">Ürün Açıklaması</label>
+            <textarea 
+              v-model="prodForm.description"
+              class="w-full bg-[#151518] border border-white/5 rounded-xl p-3 text-white text-xs focus:outline-none"
+              rows="3"
+              placeholder="Ürün içerisindekiler, soslar vb. açıklama..."
+            ></textarea>
+          </div>
+
+          <div class="flex gap-6 pt-2">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input 
+                type="checkbox"
+                v-model="prodForm.inStock"
+                class="accent-rago-gold"
+              />
+              <span class="text-xs text-gray-300">Stokta Var</span>
+            </label>
+
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input 
+                type="checkbox"
+                v-model="prodForm.isPopular"
+                class="accent-rago-gold"
+              />
+              <span class="text-xs text-gray-300">Öne Çıkan Ürün (Popüler)</span>
+            </label>
+          </div>
+
+          <button 
+            type="submit"
+            class="w-full mt-4 py-3 bg-rago-burgundy hover:bg-rago-burgundyHover text-white text-xs font-bold rounded-xl border border-rago-gold/30"
+          >
+            {{ editingProduct ? 'Değişiklikleri Kaydet' : 'Ürünü Ekle' }}
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- =========================================
+        5. ADMIN CATEGORY CREATE/EDIT MODAL
+       ========================================= -->
+    <div v-if="isCategoryModalOpen" class="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+      <div class="bg-rago-cardBg w-full max-w-sm rounded-2xl border border-white/10 p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-bold text-white text-sm">
+            {{ editingCategory ? 'Kategoriyi Düzenle' : 'Yeni Kategori Ekle' }}
+          </h3>
+          <button 
+            @click="isCategoryModalOpen = false" 
+            class="text-gray-400 hover:text-white"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+          </button>
+        </div>
+
+        <form @submit.prevent="saveCategory" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-400 mb-1">Kategori Adı</label>
+            <input 
+              type="text"
+              required
+              v-model="catNameForm"
+              class="w-full bg-[#151518] border border-white/5 rounded-xl px-4 py-2 text-white text-xs focus:outline-none"
+              placeholder="Başlık yazın..."
+            />
+          </div>
+
+          <button 
+            type="submit"
+            class="w-full mt-2 py-2.5 bg-rago-burgundy hover:bg-rago-burgundyHover text-white text-xs font-bold rounded-xl border border-rago-gold/30"
+          >
+            {{ editingCategory ? 'Kaydet' : 'Kategori Oluştur' }}
+          </button>
+        </form>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- App Core JavaScript Logic -->
+  <script>
+    const { createApp, ref, computed, onMounted, watch } = Vue;
+
+    // --- MOCK / INITIAL DATA ---
+    const INITIAL_CATEGORIES = [
+      { id: 'cat-1', name: 'Kahvaltı' },
+      { id: 'cat-2', name: 'Ana Yemekler' },
+      { id: 'cat-3', name: 'Atıştırmalıklar' },
+      { id: 'cat-4', name: 'Kokteyller' },
+      { id: 'cat-5', name: 'İçecekler' },
+      { id: 'cat-6', name: 'Tatlılar' }
+    ];
+
+    const INITIAL_PRODUCTS = [
+      {
+        id: 'prod-1',
+        categoryId: 'cat-1',
+        name: 'Rago Serpme Kahvaltı',
+        description: 'Ege otları, organik peynir tabağı, ev yapımı reçeller, sıcak sepeti ve sınırsız çay ile lüks kahvaltı deneyimi.',
+        price: 850,
+        image: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=500&auto=format&fit=crop&q=60',
+        options: ['Yumurta Seçeneği (Sahanda/Menemen)', 'Ekstra Bal-Kaymak'],
+        inStock: true,
+        isPopular: true
+      },
+      {
+        id: 'prod-2',
+        categoryId: 'cat-2',
+        name: 'Lokum Antrikot',
+        description: 'Kömür ateşinde dinlendirilmiş antrikot dilimleri, trüflü patates püresi ve kuşkonmaz ile.',
+        price: 1100,
+        image: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=500&auto=format&fit=crop&q=60',
+        options: ['Pişme Derecesi (Az/Orta/Çok)', 'Ekstra Sos'],
+        inStock: true,
+        isPopular: true
+      },
+      {
+        id: 'prod-3',
+        categoryId: 'cat-3',
+        name: 'Trüflü Parmesanlı Patates',
+        description: 'Taze baharatlar, özel trüf yağı ve rendelenmiş parmesan peyniri eşliğinde.',
+        price: 320,
+        image: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&auto=format&fit=crop&q=60',
+        options: ['Acı Sos', 'Sarımsaklı Mayonez'],
+        inStock: true,
+        isPopular: false
+      },
+      {
+        id: 'prod-4',
+        categoryId: 'cat-4',
+        name: 'Rago Signature Cocktail',
+        description: 'Premium cin, taze çarkıfelek meyvesi, fesleğen, lime suyu ve altın tozu dokunuşu.',
+        price: 480,
+        image: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=500&auto=format&fit=crop&q=60',
+        options: ['Alkol Oranı (Hafif/Standart/Sert)'],
+        inStock: true,
+        isPopular: true
+      },
+      {
+        id: 'prod-5',
+        categoryId: 'cat-5',
+        name: 'Iced Latte Macchiato',
+        description: 'Özel harman espresso çekirdekleri, soğuk süt ve kadifemsi süt köpüğü.',
+        price: 180,
+        image: 'https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=500&auto=format&fit=crop&q=60',
+        options: ['Yulaf Sütü Tercihi', 'Karamel Şurubu'],
+        inStock: true,
+        isPopular: false
+      },
+      {
+        id: 'prod-6',
+        categoryId: 'cat-6',
+        name: 'Altın Varaklı San Sebastian',
+        description: 'İçi akışkan, premium Belçika çikolatası sosu ve yenilebilir altın varak süslemesi ile.',
+        price: 290,
+        image: 'https://images.unsplash.com/photo-1524351199679-46cddf530c04?w=500&auto=format&fit=crop&q=60',
+        options: ['Ekstra Çilek tabağı'],
+        inStock: true,
+        isPopular: true
+      }
+    ];
+
+    const INITIAL_CAMPAIGNS = [
+      { id: 'camp-1', title: 'Sunset Happy Hour', description: 'Hafta içi her gün 17:00 - 19:00 arası tüm kokteyllerde %20 indirim!', active: true },
+      { id: 'camp-2', title: 'Premium Beach Beach Kahvaltı', description: 'Serpme kahvaltı alana 2 adet detoks juice bizden hediye.', active: true }
+    ];
+
+    createApp({
+      setup() {
+        // --- DATA LOAD / SAVE STATE ---
+        const categories = ref(JSON.parse(localStorage.getItem('rago_categories')) || INITIAL_CATEGORIES);
+        const products = ref(JSON.parse(localStorage.getItem('rago_products')) || INITIAL_PRODUCTS);
+        const campaigns = ref(JSON.parse(localStorage.getItem('rago_campaigns')) || INITIAL_CAMPAIGNS);
+        
+        const orders = ref(JSON.parse(localStorage.getItem('rago_orders')) || [
+          {
+            id: 'ord-101',
+            tableNo: '4',
+            items: [
+              { name: 'Rago Signature Cocktail', quantity: 2, price: 480, selectedOptions: ['Alkol Oranı (Standart)'] },
+              { name: 'Trüflü Parmesanlı Patates', quantity: 1, price: 320, selectedOptions: [] }
+            ],
+            note: 'Buzlu bardak olsun lütfen.',
+            status: 'Hazırlanıyor',
+            time: '13:05',
+            total: 1280,
+            date: new Date().toLocaleDateString('tr-TR')
+          },
+          {
+            id: 'ord-100',
+            tableNo: '2',
+            items: [
+              { name: 'Altın Varaklı San Sebastian', quantity: 1, price: 290, selectedOptions: [] },
+              { name: 'Iced Latte Macchiato', quantity: 1, price: 180, selectedOptions: ['Yulaf Sütü Tercihi'] }
+            ],
+            note: '',
+            status: 'Teslim Edildi',
+            time: '12:40',
+            total: 470,
+            date: new Date().toLocaleDateString('tr-TR')
+          }
+        ]);
+
+        const calls = ref(JSON.parse(localStorage.getItem('rago_calls')) || [
+          { id: 'call-1', tableNo: '7', type: 'Hesap İstiyor', time: '13:12', resolved: false },
+          { id: 'call-2', tableNo: '3', type: 'Garson Çağrısı', time: '13:08', resolved: true }
+        ]);
+
+        const settings = ref(JSON.parse(localStorage.getItem('rago_settings')) || {
+          whatsappNumber: '905551234567',
+          whatsappEnabled: true,
+          kdvRate: 10,
+          adminUsername: 'admin',
+          adminPassword: '123'
+        });
+
+        // Watch state and save to LocalStorage
+        watch(categories, (val) => localStorage.setItem('rago_categories', JSON.stringify(val)), { deep: true });
+        watch(products, (val) => localStorage.setItem('rago_products', JSON.stringify(val)), { deep: true });
+        watch(campaigns, (val) => localStorage.setItem('rago_campaigns', JSON.stringify(val)), { deep: true });
+        watch(orders, (val) => localStorage.setItem('rago_orders', JSON.stringify(val)), { deep: true });
+        watch(calls, (val) => localStorage.setItem('rago_calls', JSON.stringify(val)), { deep: true });
+        watch(settings, (val) => localStorage.setItem('rago_settings', JSON.stringify(val)), { deep: true });
+
+        // --- HASH ROUTING ---
+        const currentHash = ref(window.location.hash);
+        const isAdminLoggedIn = ref(localStorage.getItem('rago_admin_logged') === 'true');
+
+        window.addEventListener('hashchange', () => {
+          currentHash.value = window.location.hash;
+        });
+
+        const isHashAdmin = computed(() => currentHash.value.includes('#admin'));
+
+        // Table calculation based on URL Hash
+        const activeTable = computed(() => {
+          const match = currentHash.value.match(/table=(\d+)/) || currentHash.value.match(/table-(\d+)/);
+          return match ? match[1] : '5'; // Defaults to 5
+        });
+
+        // --- NOTIFICATION HANDLER ---
+        const notification = ref(null);
+        const showNotification = (message, type = 'success') => {
+          notification.value = { message, type };
+          setTimeout(() => {
+            notification.value = null;
+          }, 4000);
+        };
+
+        // --- CUSTOMER NAVIGATION & VIEW ---
+        const selectedCategory = ref('All');
+        const searchTerm = ref('');
+        const cart = ref([]);
+        const activeProductDetail = ref(null);
+        const selectedOptions = ref([]);
+        const customerNote = ref('');
+        const isCartOpen = ref(false);
+        const isCallingModalOpen = ref(false);
+
+        const filteredProducts = computed(() => {
+          return products.value.filter(p => {
+            const matchesCategory = selectedCategory.value === 'All' || p.categoryId === selectedCategory.value;
+            const matchesSearch = p.name.toLowerCase().includes(searchTerm.value.toLowerCase()) || 
+                                  p.description.toLowerCase().includes(searchTerm.value.toLowerCase());
+            return matchesCategory && matchesSearch;
+          });
+        });
+
+        // --- CART CALCULATIONS ---
+        const cartSubtotal = computed(() => {
+          return cart.value.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+        });
+
+        const cartKdvAmount = computed(() => {
+          return Math.round(cartSubtotal.value * (settings.value.kdvRate / 100));
+        });
+
+        const cartTotal = computed(() => {
+          return cartSubtotal.value + cartKdvAmount.value;
+        });
+
+        // --- ADMIN LOGIN / LOGOUT ---
+        const adminUserIn = ref('');
+        const adminPassIn = ref('');
+        const showPass = ref(false);
+        const adminTab = ref('dashboard');
+        const orderFilter = ref('Tümü');
+
+        const handleAdminLogin = () => {
+          // Demo Modu: Yerel prototip aşaması olduğu için her kullanıcı adı ve şifre girişine izin verilir.
+          isAdminLoggedIn.value = true;
+          localStorage.setItem('rago_admin_logged', 'true');
+          showNotification('Yönetici girişi başarılı. (Demo Modu)');
+        };
+
+        const handleAdminLogout = () => {
+          isAdminLoggedIn.value = false;
+          localStorage.removeItem('rago_admin_logged');
+          window.location.hash = '';
+          showNotification('Oturum kapatıldı.');
+        };
+
+        // --- CUSTOMER ACTIONS ---
+        const openProductDetail = (product) => {
+          activeProductDetail.value = product;
+          selectedOptions.value = [];
+        };
+
+        const closeProductDetail = () => {
+          activeProductDetail.value = null;
+          selectedOptions.value = [];
+        };
+
+        const handleAddToCart = (product) => {
+          const itemToAdd = {
+            id: `${product.id}-${Date.now()}`,
+            prodId: product.id,
+            name: product.name,
+            price: product.price,
+            selectedOptions: [...selectedOptions.value],
+            quantity: 1
+          };
+
+          cart.value.push(itemToAdd);
+          closeProductDetail();
+          showNotification(`${product.name} sepete eklendi.`);
+        };
+
+        const updateCartQuantity = (itemId, change) => {
+          cart.value = cart.value.map(item => {
+            if (item.id === itemId) {
+              const newQty = item.quantity + change;
+              return newQty > 0 ? { ...item, quantity: newQty } : item;
+            }
+            return item;
+          });
+        };
+
+        const removeCartItem = (itemId) => {
+          cart.value = cart.value.filter(item => item.id !== itemId);
+        };
+
+        const handleSendOrder = () => {
+          if (cart.value.length === 0) return;
+
+          const newOrder = {
+            id: `ord-${Math.floor(100 + Math.random() * 900)}`,
+            tableNo: activeTable.value,
+            items: cart.value.map(item => ({
+              name: item.name,
+              quantity: item.quantity,
+              price: item.price,
+              selectedOptions: item.selectedOptions
+            })),
+            note: customerNote.value,
+            status: 'Yeni',
+            time: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+            total: cartTotal.value,
+            date: new Date().toLocaleDateString('tr-TR')
+          };
+
+          orders.value.unshift(newOrder);
+          cart.value = [];
+          customerNote.value = '';
+          isCartOpen.value = false;
+          showNotification(`Siparişiniz başarıyla mutfağa iletildi! Masa: ${activeTable.value}`);
+
+          // WhatsApp redirection
+          if (settings.value.whatsappEnabled) {
+            let message = `*RAGO SAHNE & BEACH - YENİ SİPARİŞ*\n`;
+            message += `📍 Masa: ${activeTable.value}\n`;
+            message += `🕒 Saat: ${newOrder.time}\n\n`;
+            newOrder.items.forEach(i => {
+              message += `• ${i.quantity} x ${i.name} (${i.price} TL)\n`;
+              if (i.selectedOptions.length > 0) message += `   ↳ Tercih: ${i.selectedOptions.join(', ')}\n`;
+            });
+            if (newOrder.note) message += `\n📝 Not: ${newOrder.note}\n`;
+            message += `\n💵 Toplam Tutar: *${newOrder.total} TL*`;
+
+            const waUrl = `https://wa.me/${settings.value.whatsappNumber}?text=${encodeURIComponent(message)}`;
+            setTimeout(() => {
+              window.open(waUrl, '_blank');
+            }, 1500);
+          }
+        };
+
+        const handleCallService = (type) => {
+          const newCall = {
+            id: `call-${Date.now()}`,
+            tableNo: activeTable.value,
+            type: type,
+            time: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+            resolved: false
+          };
+
+          calls.value.unshift(newCall);
+          isCallingModalOpen.value = false;
+          showNotification(`Talebiniz iletildi: "${type}". En kısa sürede yanınızdayız.`);
+        };
+
+        // --- ADMIN ORDER & CALL WORKFLOW ---
+        const updateOrderStatus = (orderId, newStatus) => {
+          orders.value = orders.value.map(o => o.id === orderId ? { ...o, status: newStatus } : o);
+          showNotification(`Sipariş ${orderId} durumu güncellendi: ${newStatus}`);
+        };
+
+        const resolveCall = (callId) => {
+          calls.value = calls.value.map(c => c.id === callId ? { ...c, resolved: true } : c);
+          showNotification('Çağrı tamamlandı olarak işaretlendi.');
+        };
+
+        const clearCallHistory = () => {
+          if (confirm('Tüm geçmiş çağrı kayıtlarını silmek istiyor musunuz?')) {
+            calls.value = [];
+            showNotification('Çağrı geçmişi temizlendi.');
+          }
+        };
+
+        // --- DASHBOARD STATISTICS ---
+        const stats = computed(() => {
+          const todayStr = new Date().toLocaleDateString('tr-TR');
+          const todayOrders = orders.value.filter(o => o.date === todayStr);
+          const totalSales = orders.value.reduce((sum, o) => o.status === 'Teslim Edildi' ? sum + o.total : sum, 0);
+          const todaySales = todayOrders.reduce((sum, o) => o.status === 'Teslim Edildi' ? sum + o.total : sum, 0);
+
+          const productCounts = {};
+          orders.value.forEach(o => {
+            o.items.forEach(it => {
+              productCounts[it.name] = (productCounts[it.name] || 0) + it.quantity;
+            });
+          });
+
+          const sortedPopular = Object.keys(productCounts).map(name => ({
+            name, count: productCounts[name]
+          })).sort((a,b) => b.count - a.count);
+
+          return {
+            totalSales,
+            todaySales,
+            totalOrdersCount: orders.value.length,
+            pendingOrdersCount: orders.value.filter(o => o.status !== 'Teslim Edildi' && o.status !== 'İptal Edildi').length,
+            activeCallsCount: calls.value.filter(c => !c.resolved).length,
+            popularProducts: sortedPopular.slice(0, 5)
+          };
+        });
+
+        // --- ADMIN DIALOGS FOR PRODUCTS & CATEGORIES ---
+        const isProductModalOpen = ref(false);
+        const editingProduct = ref(null);
+        const prodForm = ref({ name: '', price: 0, categoryId: '', description: '', image: '', optionsText: '', inStock: true, isPopular: false });
+
+        const openAddProductModal = () => {
+          editingProduct.value = null;
+          prodForm.value = { name: '', price: '', categoryId: categories.value[0]?.id || '', description: '', image: '', optionsText: '', inStock: true, isPopular: false };
+          isProductModalOpen.value = true;
+        };
+
+        const openEditProduct = (product) => {
+          editingProduct.value = product;
+          prodForm.value = {
+            name: product.name,
+            price: product.price,
+            categoryId: product.categoryId,
+            description: product.description,
+            image: product.image,
+            optionsText: product.options ? product.options.join(', ') : '',
+            inStock: product.inStock,
+            isPopular: product.isPopular || false
+          };
+          isProductModalOpen.value = true;
+        };
+
+        const saveProduct = () => {
+          const formattedOptions = prodForm.value.optionsText
+            ? prodForm.value.optionsText.split(',').map(o => o.trim()).filter(Boolean)
+            : [];
+
+          if (editingProduct.value) {
+            products.value = products.value.map(p => p.id === editingProduct.value.id ? {
+              ...p,
+              name: prodForm.value.name,
+              price: parseFloat(prodForm.value.price) || 0,
+              categoryId: prodForm.value.categoryId,
+              description: prodForm.value.description,
+              image: prodForm.value.image || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500',
+              options: formattedOptions,
+              inStock: prodForm.value.inStock,
+              isPopular: prodForm.value.isPopular
+            } : p);
+            showNotification('Ürün başarıyla güncellendi.');
+          } else {
+            const newProduct = {
+              id: `prod-${Date.now()}`,
+              name: prodForm.value.name,
+              price: parseFloat(prodForm.value.price) || 0,
+              categoryId: prodForm.value.categoryId,
+              description: prodForm.value.description,
+              image: prodForm.value.image || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500',
+              options: formattedOptions,
+              inStock: prodForm.value.inStock,
+              isPopular: prodForm.value.isPopular
+            };
+            products.value.push(newProduct);
+            showNotification('Yeni ürün eklendi.');
+          }
+          isProductModalOpen.value = false;
+        };
+
+        const deleteProduct = (prodId) => {
+          if (confirm('Bu ürünü silmek istediğinize emin misiniz?')) {
+            products.value = products.value.filter(p => p.id !== prodId);
+            showNotification('Ürün silindi.');
+          }
+        };
+
+        const toggleStock = (product) => {
+          product.inStock = !product.inStock;
+          showNotification(`${product.name} stok durumu güncellendi.`);
+        };
+
+        const saveProductsState = () => {
+          localStorage.setItem('rago_products', JSON.stringify(products.value));
+        };
+
+        // Categories CRUD
+        const isCategoryModalOpen = ref(false);
+        const editingCategory = ref(null);
+        const catNameForm = ref('');
+
+        const openAddCategoryModal = () => {
+          editingCategory.value = null;
+          catNameForm.value = '';
+          isCategoryModalOpen.value = true;
+        };
+
+        const openEditCategoryModal = (cat) => {
+          editingCategory.value = cat;
+          catNameForm.value = cat.name;
+          isCategoryModalOpen.value = true;
+        };
+
+        const saveCategory = () => {
+          if (!catNameForm.value.trim()) return;
+
+          if (editingCategory.value) {
+            categories.value = categories.value.map(c => c.id === editingCategory.value.id ? { ...c, name: catNameForm.value } : c);
+            showNotification('Kategori güncellendi.');
+          } else {
+            const newCat = {
+              id: `cat-${Date.now()}`,
+              name: catNameForm.value
+            };
+            categories.value.push(newCat);
+            showNotification('Kategori oluşturuldu.');
+          }
+          isCategoryModalOpen.value = false;
+        };
+
+        const deleteCategory = (catId) => {
+          if (confirm('Kategoriyi silmek istediğinizden emin misiniz?')) {
+            categories.value = categories.value.filter(c => c.id !== catId);
+            showNotification('Kategori silindi.');
+          }
+        };
+
+        const getCategoryName = (id) => {
+          const found = categories.value.find(c => c.id === id);
+          return found ? found.name : 'Kategorisiz';
+        };
+
+        // Settings saving
+        const saveSettings = () => {
+          localStorage.setItem('rago_settings', JSON.stringify(settings.value));
+          showNotification('Tüm ayarlar kaydedildi.');
+        };
+
+        // Utility: Copy URL Link for Masas
+        const copyTableLink = (m) => {
+          const tableLink = `${window.location.origin}${window.location.pathname}#table=${m}`;
+          const tempInput = document.createElement('input');
+          tempInput.value = tableLink;
+          document.body.appendChild(tempInput);
+          tempInput.select();
+          document.execCommand('copy');
+          document.body.removeChild(tempInput);
+          showNotification(`Masa ${m} QR bağlantısı kopyalandı!`);
+        };
+
+        // Campaigns panel shortcut
+        const addCampaignPrompt = () => {
+          const title = prompt('Kampanya Başlığı:');
+          const desc = prompt('Kampanya Açıklaması:');
+          if (title && desc) {
+            campaigns.value.push({ id: `camp-${Date.now()}`, title, description: desc, active: true });
+            showNotification('Yeni kampanya eklendi.');
+          }
+        };
+
+        const deleteCampaign = (campId) => {
+          campaigns.value = campaigns.value.filter(c => c.id !== campId);
+          showNotification('Kampanya silindi.');
+        };
+
+        // Filtered orders list inside Admin orders tab
+        const filteredOrders = computed(() => {
+          if (orderFilter.value === 'Tümü') return orders.value;
+          return orders.value.filter(o => o.status === orderFilter.value);
+        });
+
+        return {
+          categories,
+          products,
+          campaigns,
+          orders,
+          calls,
+          settings,
+          isHashAdmin,
+          isAdminLoggedIn,
+          activeTable,
+          notification,
+          selectedCategory,
+          searchTerm,
+          cart,
+          activeProductDetail,
+          selectedOptions,
+          customerNote,
+          isCartOpen,
+          isCallingModalOpen,
+          filteredProducts,
+          cartSubtotal,
+          cartKdvAmount,
+          cartTotal,
+          adminUserIn,
+          adminPassIn,
+          showPass,
+          adminTab,
+          orderFilter,
+          filteredOrders,
+          stats,
+          handleAdminLogin,
+          handleAdminLogout,
+          openProductDetail,
+          closeProductDetail,
+          handleAddToCart,
+          updateCartQuantity,
+          removeCartItem,
+          handleSendOrder,
+          handleCallService,
+          updateOrderStatus,
+          resolveCall,
+          clearCallHistory,
+          isProductModalOpen,
+          editingProduct,
+          prodForm,
+          openAddProductModal,
+          openEditProduct,
+          saveProduct,
+          deleteProduct,
+          toggleStock,
+          saveProductsState,
+          isCategoryModalOpen,
+          editingCategory,
+          catNameForm,
+          openAddCategoryModal,
+          openEditCategoryModal,
+          saveCategory,
+          deleteCategory,
+          getCategoryName,
+          saveSettings,
+          copyTableLink,
+          addCampaignPrompt,
+          deleteCampaign
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>
